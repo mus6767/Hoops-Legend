@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Basketball Shootout</title>
+<style>
+body{
+font-family:Arial;
+text-align:center;
+background:#111;
+color:white;
+}
+
+#selectScreen img{
+width:120px;
+height:120px;
+border-radius:50%;
+border:4px solid transparent;
+cursor:pointer;
+}
+
+#selectScreen img:hover{
+border:4px solid yellow;
+}
+
+#gameScreen{display:none;}
+
+canvas{
+background:#222;
+border:3px solid white;
+}
+
+#scoreboard{
+font-size:22px;
+margin:10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🏀 Basketball Shootout</h1>
+
+<div id="selectScreen">
+
+<h2>Choose Your Player</h2>
+
+<div>
+<img src="https://upload.wikimedia.org/wikipedia/commons/2/25/LeBron_James_Lakers.jpg" onclick="choosePlayer('LeBron')">
+<img src="https://upload.wikimedia.org/wikipedia/commons/a/ae/Michael_Jordan_in_2014.jpg" onclick="choosePlayer('Jordan')">
+<img src="https://upload.wikimedia.org/wikipedia/commons/8/8e/Stephen_Curry_2016.jpg" onclick="choosePlayer('Curry')">
+<img src="https://upload.wikimedia.org/wikipedia/commons/d/dc/Kyrie_Irving.jpg" onclick="choosePlayer('Kyrie')">
+<img src="https://upload.wikimedia.org/wikipedia/commons/9/96/Kobe_Bryant_2014.jpg" onclick="choosePlayer('Kobe')">
+</div>
+
+<p>Select player for Player 1, then Player 2</p>
+
+</div>
+
+
+<div id="gameScreen">
+
+<div id="scoreboard">
+Player 1: <span id="p1">0</span> |
+Player 2: <span id="p2">0</span>
+<br>
+⏱ Time: <span id="time">300</span>
+<br>
+🏆 Record: <span id="record">0</span>
+</div>
+
+<canvas id="game" width="600" height="500"></canvas>
+
+<p>Hold SPACE and release in the GREEN zone!</p>
+
+</div>
+
+
+<script>
+
+let players=[]
+let currentPlayer=0
+
+function choosePlayer(name){
+players.push(name)
+
+if(players.length==2){
+document.getElementById("selectScreen").style.display="none"
+document.getElementById("gameScreen").style.display="block"
+startGame()
+}
+}
+
+let canvas=document.getElementById("game")
+let ctx=canvas.getContext("2d")
+
+let power=0
+let charging=false
+let direction=1
+
+let greenStart=0
+let greenEnd=0
+
+let score=[0,0]
+
+let timer=300
+
+let record=localStorage.getItem("record")||0
+document.getElementById("record").innerText=record
+
+function newGreen(){
+
+let size=Math.random()*0.25+0.15
+greenStart=0.75-size
+greenEnd=0.75
+
+}
+
+function drawMeter(){
+
+ctx.beginPath()
+ctx.arc(300,400,120,Math.PI,2*Math.PI)
+ctx.strokeStyle="red"
+ctx.lineWidth=15
+ctx.stroke()
+
+ctx.beginPath()
+ctx.arc(300,400,120,Math.PI+greenStart*Math.PI,Math.PI+greenEnd*Math.PI)
+ctx.strokeStyle="lime"
+ctx.lineWidth=18
+ctx.stroke()
+
+let angle=Math.PI + power*Math.PI
+
+ctx.beginPath()
+ctx.arc(300,400,130,angle,angle+0.01)
+ctx.strokeStyle="white"
+ctx.lineWidth=6
+ctx.stroke()
+
+}
+
+function drawHoop(){
+
+ctx.fillStyle="orange"
+ctx.fillRect(260,150,80,10)
+
+ctx.strokeStyle="white"
+ctx.beginPath()
+ctx.arc(300,155,30,0,Math.PI)
+ctx.stroke()
+
+}
+
+function drawPlayer(){
+
+ctx.fillStyle="white"
+ctx.font="20px Arial"
+ctx.fillText(players[currentPlayer]+" shooting",220,50)
+
+ctx.beginPath()
+ctx.arc(300,300,15,0,Math.PI*2)
+ctx.fill()
+
+}
+
+function draw(){
+
+ctx.clearRect(0,0,600,500)
+
+drawHoop()
+drawPlayer()
+drawMeter()
+
+}
+
+function updatePower(){
+
+if(charging){
+power+=0.02*direction
+
+if(power>=1){direction=-1}
+if(power<=0){direction=1}
+}
+
+}
+
+function shoot(){
+
+if(power>=greenStart && power<=greenEnd){
+
+score[currentPlayer]++
+swish()
+
+}
+
+if(currentPlayer==0){
+document.getElementById("p1").innerText=score[0]
+}else{
+document.getElementById("p2").innerText=score[1]
+}
+
+power=0
+
+}
+
+function swish(){
+
+let audio=new Audio("https://actions.google.com/sounds/v1/sports/basketball_swish.ogg")
+audio.play()
+
+}
+
+document.addEventListener("keydown",e=>{
+if(e.code=="Space"){
+charging=true
+}
+})
+
+document.addEventListener("keyup",e=>{
+if(e.code=="Space"){
+charging=false
+shoot()
+}
+})
+
+function startGame(){
+
+newGreen()
+
+setInterval(()=>{
+
+timer--
+
+document.getElementById("time").innerText=timer
+
+if(timer<=0){
+
+if(currentPlayer==0){
+currentPlayer=1
+timer=300
+newGreen()
+}else{
+endGame()
+}
+
+}
+
+},1000)
+
+gameLoop()
+
+themeBeat()
+
+}
+
+function gameLoop(){
+
+updatePower()
+draw()
+
+requestAnimationFrame(gameLoop)
+
+}
+
+function endGame(){
+
+let winner="Tie!"
+
+if(score[0]>score[1]) winner="Player 1 Wins!"
+if(score[1]>score[0]) winner="Player 2 Wins!"
+
+let best=Math.max(score[0],score[1])
+
+if(best>record){
+record=best
+localStorage.setItem("record",record)
+}
+
+alert(winner)
+
+location.reload()
+
+}
+
+function themeBeat(){
+
+let ctxAudio=new AudioContext()
+
+let osc=ctxAudio.createOscillator()
+let gain=ctxAudio.createGain()
+
+osc.connect(gain)
+gain.connect(ctxAudio.destination)
+
+osc.type="sine"
+osc.frequency.value=220
+
+gain.gain.value=0.05
+
+osc.start()
+
+setInterval(()=>{
+osc.frequency.value=200+Math.random()*80
+},400)
+
+}
+
+</script>
+
+</body>
+</html>
